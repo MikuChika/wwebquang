@@ -1,257 +1,186 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <title>Dashboard Cảm biến</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta charset="UTF-8">
+  <title>Dashboard Fake Data Final</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
-<body class="bg-gradient-to-r from-sky-50 to-indigo-50 min-h-screen">
+<body class="bg-gradient-to-r from-sky-50 to-indigo-50 min-h-screen flex">
 
-  <!-- Login / input tên máy & người dùng -->
-  <div id="loginWrap" class="min-h-screen flex items-center justify-center p-6">
+  <!-- Sidebar -->
+  <aside class="w-72 bg-white shadow-lg p-6 flex flex-col justify-between">
+    <div>
+      <h2 class="text-xl font-bold mb-4 text-gray-800">Dashboard</h2>
+      <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Máy:</span> <span id="sideDevice">-</span></p>
+      <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Người dùng:</span> <span id="sideUser">-</span></p>
+      <p class="text-sm text-gray-600"><span class="font-medium">Thời gian:</span> <span id="sideTime">-</span></p>
+    </div>
+    <div class="flex flex-col gap-2 mt-6">
+      <button id="excelBtn" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2 rounded-lg">Tải Excel</button>
+      <button id="logout" class="w-full bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg">Đăng xuất</button>
+    </div>
+  </aside>
+
+  <!-- Content -->
+  <main class="flex-1 p-8 overflow-auto hidden" id="dashboard">
+    <div class="max-w-6xl mx-auto space-y-8">
+      <!-- ADXL345 -->
+      <section class="bg-white rounded-2xl shadow p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-sky-700">ADXL345 - Gia tốc</h3>
+          <button id="accelToggle" class="px-3 py-1 rounded-lg bg-sky-600 text-white">Cố định</button>
+        </div>
+        <div class="h-56">
+          <canvas id="accelChart"></canvas>
+        </div>
+      </section>
+
+      <!-- FFT -->
+      <section class="bg-white rounded-2xl shadow p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-rose-600">FFT</h3>
+          <button id="fftToggle" class="px-3 py-1 rounded-lg bg-sky-600 text-white">Cố định</button>
+        </div>
+        <div class="h-56">
+          <canvas id="fftChart"></canvas>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Login -->
+  <div id="loginWrap" class="absolute inset-0 flex items-center justify-center p-6 bg-white">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
       <h1 class="text-2xl font-semibold mb-4 text-gray-800">Thông tin thiết bị</h1>
       <label class="block mb-2 text-sm text-gray-600">Tên máy</label>
-      <input id="deviceName" class="w-full p-3 mb-4 border rounded-lg outline-none focus:ring-2 focus:ring-sky-300" placeholder="Nhập tên máy...">
+      <input id="deviceName" class="w-full p-3 mb-4 border rounded-lg" placeholder="Nhập tên máy...">
       <label class="block mb-2 text-sm text-gray-600">Tên người dùng</label>
-      <input id="userName" class="w-full p-3 mb-6 border rounded-lg outline-none focus:ring-2 focus:ring-sky-300" placeholder="Nhập tên người dùng...">
-      <div class="flex gap-3">
-        <button id="enterBtn" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white py-2 rounded-lg">Vào Dashboard</button>
-        <button id="demoBtn" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800 py-2 rounded-lg">Demo nhanh</button>
-      </div>
+      <input id="userName" class="w-full p-3 mb-6 border rounded-lg" placeholder="Nhập tên người dùng...">
+      <button id="enterBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white py-2 rounded-lg">Vào Dashboard</button>
     </div>
   </div>
 
-  <!-- Dashboard (ẩn trước khi login) -->
-  <div id="dashboard" class="hidden min-h-screen flex">
-    <!-- Sidebar -->
-    <aside class="w-72 bg-white shadow-lg p-6 flex flex-col justify-between">
-      <div>
-        <h2 class="text-xl font-bold mb-4 text-gray-800">Dashboard</h2>
-        <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Máy:</span> <span id="sideDevice">-</span></p>
-        <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Người dùng:</span> <span id="sideUser">-</span></p>
-        <p class="text-sm text-gray-600"><span class="font-medium">Thời gian:</span> <span id="sideTime">-</span></p>
-      </div>
-      <div class="mt-4">
-        <button id="logout" class="w-full bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg">Đăng xuất</button>
-      </div>
-    </aside>
+<script>
+// === Fake data generator deterministic ===
+function lfsr32(step) {
+  let state = 0xABCDEFFF ^ step;
+  for (let i = 0; i < 4; i++) {
+    let lsb = state & 1;
+    state >>>= 1;
+    if (lsb) state ^= 0x80000057;
+  }
+  return (state >>> 0) / 0xFFFFFFFF;
+}
+function generateFakeData(tMs) {
+  const t = tMs / 1000.0;
+  const accel_base = Math.sin(2 * Math.PI * 1.5 * t) * 0.6
+                   + Math.sin(2 * Math.PI * 7.3 * t) * 0.15
+                   + Math.sin(2 * Math.PI * 12.7 * t) * 0.07;
+  const ramp = ((t % 60) / 60 - 0.5) * 0.1;
+  const noise = (lfsr32(Math.floor(tMs / 200)) - 0.5) * 0.02;
+  const accel = accel_base + ramp + noise;
+  const fft = Math.abs(Math.sin(2 * Math.PI * 0.25 * t)) * 0.8
+            + Math.abs(Math.sin(2 * Math.PI * 3.0 * t)) * 0.25;
+  return { accel: Number(accel.toFixed(6)), fft: Number(fft.toFixed(6)) };
+}
 
-    <!-- Content -->
-    <main class="flex-1 p-8 overflow-auto">
-      <div class="max-w-6xl mx-auto space-y-8">
-        <!-- Card: ADXL345 -->
-        <section class="bg-white rounded-2xl shadow p-6">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-sky-700">ADXL345 - Gia tốc (theo thời gian)</h3>
-            <div class="flex gap-2">
-              <button id="accelFreeze" class="px-3 py-1 rounded-lg bg-sky-600 text-white">Cố định</button>
-              <button id="accelCSV" class="px-3 py-1 rounded-lg bg-green-600 text-white">Tải CSV</button>
-            </div>
-          </div>
-          <div class="h-56">
-            <canvas id="accelChart"></canvas>
-          </div>
-        </section>
+// === Chart setup ===
+const charts = {};
+const dataStore = { accel: [], fft: [] };
+const intervals = { accel: null, fft: null };
+const MAX_POINTS = 50;
 
-        <!-- Card: FFT -->
-        <section class="bg-white rounded-2xl shadow p-6">
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-semibold text-rose-600">FFT - Phổ</h3>
-            <div class="flex gap-2">
-              <button id="fftFreeze" class="px-3 py-1 rounded-lg bg-sky-600 text-white">Cố định</button>
-              <button id="fftCSV" class="px-3 py-1 rounded-lg bg-green-600 text-white">Tải CSV</button>
-            </div>
-          </div>
-          <div class="h-56">
-            <canvas id="fftChart"></canvas>
-          </div>
-        </section>
-      </div>
-    </main>
-  </div>
-
-  <script>
-    // CONFIG
-    const MAX_POINTS = 50;           // số điểm hiển thị trên khung cố định
-    const UPDATE_MS = 200;          // tần suất cập nhật dữ liệu (ms)
-
-    // State
-    const charts = {};              // lưu Chart.js instances
-    const intervals = {};           // lưu setInterval ids
-    const csvData = { accelChart: [], fftChart: [] };
-    let deviceName = '';
-    let userName = '';
-
-    // Helpers
-    function nowTimeStr() { return new Date().toLocaleTimeString(); }
-    function updateSideTime() { document.getElementById('sideTime').textContent = new Date().toLocaleString(); }
-
-    // Create a Chart with time labels on X (category strings)
-    function createLineChart(canvasId, label, color) {
-      const ctx = document.getElementById(canvasId).getContext('2d');
-      const chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: [],
-          datasets: [{
-            label: label,
-            data: [],
-            borderColor: color,
-            backgroundColor: 'transparent',
-            tension: 0.25,
-            pointRadius: 0
-          }]
-        },
-        options: {
-          animation: false,
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: {
-              title: { display: true, text: 'Thời gian' },
-              ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }
-            },
-            y: {
-              title: { display: true, text: 'Giá trị' }
-            }
-          },
-          plugins: { legend: { display: false } }
-        }
-      });
-      charts[canvasId] = chart;
-      return chart;
+function createChart(canvasId, label, color) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{ label, data: [], borderColor: color, tension: 0.25, pointRadius: 0 }] },
+    options: { animation: false, responsive: true, maintainAspectRatio: false,
+      scales: { x: { display: false }, y: { title: { display: true, text: 'Giá trị' } } }
     }
+  });
+}
+function pushData(chart, val, id) {
+  const t = new Date().toLocaleTimeString();
+  if (chart.data.labels.length >= MAX_POINTS) {
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
+  chart.data.labels.push(t);
+  chart.data.datasets[0].data.push(val);
+  chart.update('none');
+  dataStore[id].push({ time: new Date().toISOString(), value: val });
+}
+function startFeed(id) {
+  if (intervals[id]) return;
+  intervals[id] = setInterval(() => {
+    const s = generateFakeData(Date.now());
+    if (id === 'accel') pushData(charts.accel, s.accel, 'accel');
+    if (id === 'fft') pushData(charts.fft, s.fft, 'fft');
+  }, 200);
+}
+function stopFeed(id) { clearInterval(intervals[id]); intervals[id] = null; }
+function toggleFeed(id, btnId) {
+  const btn = document.getElementById(btnId);
+  if (intervals[id]) { stopFeed(id); btn.textContent = 'Tiếp tục'; btn.classList.replace('bg-sky-600','bg-gray-400'); }
+  else { startFeed(id); btn.textContent = 'Cố định'; btn.classList.replace('bg-gray-400','bg-sky-600'); }
+}
 
-    // Add new point (time string + value) and keep fixed window
-    function pushData(chartId, val) {
-      const chart = charts[chartId];
-      const t = nowTimeStr();
-      if (!chart) return;
-      if (chart.data.labels.length >= MAX_POINTS) {
-        chart.data.labels.shift();
-        chart.data.datasets[0].data.shift();
-      }
-      chart.data.labels.push(t);
-      chart.data.datasets[0].data.push(Number(val.toFixed(5)));
-      chart.update('none'); // update without animation
-      csvData[chartId].push({ time: new Date().toISOString(), value: val });
-    }
+// === Export Excel ===
+function downloadXLSX() {
+  const wb = XLSX.utils.book_new();
+  const device = document.getElementById("sideDevice").textContent;
+  const user = document.getElementById("sideUser").textContent;
 
-    // Start/stop updating for a chart id
-    function startFeed(chartId, source='sim') {
-      if (intervals[chartId]) return;
-      intervals[chartId] = setInterval(() => {
-        let v;
-        if (source === 'sim') {
-          if (chartId === 'accelChart') {
-            v = Math.sin(Date.now()/500) + (Math.random()-0.5)*0.15;
-          } else {
-            v = Math.abs(Math.cos(Date.now()/500)) + (Math.random()-0.5)*0.15;
-          }
-        } else {
-          v = 0;
-        }
-        pushData(chartId, v);
-      }, UPDATE_MS);
-    }
-    function stopFeed(chartId) {
-      if (!intervals[chartId]) return;
-      clearInterval(intervals[chartId]);
-      intervals[chartId] = null;
-    }
-    function toggleFreezeFor(buttonId, chartId) {
-      const btn = document.getElementById(buttonId);
-      if (intervals[chartId]) {
-        stopFeed(chartId);
-        btn.textContent = 'Tiếp tục';
-        btn.classList.remove('bg-sky-600');
-        btn.classList.add('bg-gray-400');
-      } else {
-        startFeed(chartId);
-        btn.textContent = 'Cố định';
-        btn.classList.remove('bg-gray-400');
-        btn.classList.add('bg-sky-600');
-      }
-    }
+  // Sheet ADXL345
+  const wsAccel = XLSX.utils.json_to_sheet(
+    dataStore.accel.map(r => ({
+      device: device,
+      user: user,
+      sensor: "ADXL345",
+      timestamp: r.time,
+      value: r.value
+    }))
+  );
+  XLSX.utils.book_append_sheet(wb, wsAccel, "ADXL345");
 
-    // CSV download for a chart
-    function downloadCSV(chartId) {
-      if (!csvData[chartId] || csvData[chartId].length === 0) {
-        alert('Không có dữ liệu để tải CSV cho ' + chartId);
-        return;
-      }
-      const rows = [['timestamp','device','user','value']];
-      csvData[chartId].forEach(r => rows.push([r.time, deviceName, userName, r.value]));
-      const csvText = rows.map(r => r.join(',')).join('\n');
-      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${chartId}_${deviceName || 'device'}_${Date.now()}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
+  // Sheet FFT
+  const wsFFT = XLSX.utils.json_to_sheet(
+    dataStore.fft.map(r => ({
+      device: device,
+      user: user,
+      sensor: "FFT",
+      timestamp: r.time,
+      value: r.value
+    }))
+  );
+  XLSX.utils.book_append_sheet(wb, wsFFT, "FFT");
 
-    // UI wiring and login behaviour
-    function initUI() {
-      const enter = document.getElementById('enterBtn');
-      const demo = document.getElementById('demoBtn');
-      const logout = document.getElementById('logout');
-      enter.addEventListener('click', () => {
-        const d = document.getElementById('deviceName').value.trim();
-        const u = document.getElementById('userName').value.trim();
-        if (!d || !u) { alert('Vui lòng nhập Tên máy và Tên người dùng'); return; }
-        deviceName = d; userName = u;
-        document.getElementById('sideDevice').textContent = deviceName;
-        document.getElementById('sideUser').textContent = userName;
-        document.getElementById('loginWrap').classList.add('hidden');
-        document.getElementById('dashboard').classList.remove('hidden');
-        startAll();
-      });
-      demo.addEventListener('click', () => {
-        deviceName = 'DemoDevice'; userName = 'DemoUser';
-        document.getElementById('sideDevice').textContent = deviceName;
-        document.getElementById('sideUser').textContent = userName;
-        document.getElementById('loginWrap').classList.add('hidden');
-        document.getElementById('dashboard').classList.remove('hidden');
-        startAll();
-      });
-      logout.addEventListener('click', () => location.reload());
+  XLSX.writeFile(wb, "sensors_data.xlsx");
+}
 
-      // freeze buttons
-      document.getElementById('accelFreeze').addEventListener('click', () => toggleFreezeFor('accelFreeze','accelChart'));
-      document.getElementById('fftFreeze').addEventListener('click', () => toggleFreezeFor('fftFreeze','fftChart'));
+// === UI logic ===
+document.getElementById('enterBtn').addEventListener('click', () => {
+  const d = document.getElementById('deviceName').value.trim();
+  const u = document.getElementById('userName').value.trim();
+  if (!d || !u) { alert('Vui lòng nhập đủ thông tin'); return; }
+  document.getElementById('sideDevice').textContent = d;
+  document.getElementById('sideUser').textContent = u;
+  document.getElementById('loginWrap').classList.add('hidden');
+  document.getElementById('dashboard').classList.remove('hidden');
+  charts.accel = createChart('accelChart','Gia tốc','#0ea5e9');
+  charts.fft = createChart('fftChart','FFT','#fb7185');
+  startFeed('accel'); startFeed('fft');
+});
+document.getElementById('logout').addEventListener('click', () => location.reload());
+document.getElementById('accelToggle').addEventListener('click', () => toggleFeed('accel','accelToggle'));
+document.getElementById('fftToggle').addEventListener('click', () => toggleFeed('fft','fftToggle'));
+document.getElementById('excelBtn').addEventListener('click', downloadXLSX);
 
-      // csv buttons
-      document.getElementById('accelCSV').addEventListener('click', () => downloadCSV('accelChart'));
-      document.getElementById('fftCSV').addEventListener('click', () => downloadCSV('fftChart'));
-
-      // update sidebar clock
-      setInterval(updateSideTime, 1000);
-      updateSideTime();
-    }
-
-    function startAll() {
-      // initialize charts if not already
-      if (!charts['accelChart']) createLineChart('accelChart','Gia tốc (g)','#0ea5e9');
-      if (!charts['fftChart']) createLineChart('fftChart','FFT',' #fb7185');
-      // clear any previous csv arrays
-      csvData['accelChart'] = [];
-      csvData['fftChart'] = [];
-      // start feeds
-      startFeed('accelChart','sim');
-      startFeed('fftChart','sim');
-    }
-
-    // On load
-    window.addEventListener('load', () => {
-      initUI();
-    });
-  </script>
+// update time
+setInterval(() => { document.getElementById('sideTime').textContent = new Date().toLocaleString(); }, 1000);
+</script>
 </body>
 </html>
