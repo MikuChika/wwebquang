@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>Dashboard Fake Data Final</title>
+  <title>Dashboard Giám Sát Rung Động</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -13,8 +13,11 @@
   <aside class="w-72 bg-white shadow-lg p-6 flex flex-col justify-between">
     <div>
       <h2 class="text-xl font-bold mb-4 text-gray-800">Dashboard</h2>
-      <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Máy:</span> <span id="sideDevice">-</span></p>
-      <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Người dùng:</span> <span id="sideUser">-</span></p>
+      <p class="text-sm text-gray-600 mb-1"><span class="font-medium">Máy:</span> <span id="sideDevice">-</span></p>
+      <p class="text-sm text-gray-600 mb-1"><span class="font-medium">Người dùng:</span> <span id="sideUser">-</span></p>
+      <p class="text-sm text-gray-600 mb-1"><span class="font-medium">Công suất:</span> <span id="sidePower">-</span> kW</p>
+      <p class="text-sm text-gray-600 mb-1"><span class="font-medium">Nhiệt độ:</span> <span id="sideTemp">-</span> °C</p>
+      <p class="text-sm text-gray-600 mb-2"><span class="font-medium">Vị trí đo:</span> <span id="sidePos">-</span></p>
       <p class="text-sm text-gray-600"><span class="font-medium">Thời gian:</span> <span id="sideTime">-</span></p>
     </div>
     <div class="flex flex-col gap-2 mt-6">
@@ -23,9 +26,10 @@
     </div>
   </aside>
 
-  <!-- Content -->
+  <!-- Dashboard -->
   <main class="flex-1 p-8 overflow-auto hidden" id="dashboard">
     <div class="max-w-6xl mx-auto space-y-8">
+
       <!-- ADXL345 -->
       <section class="bg-white rounded-2xl shadow p-6">
         <div class="flex items-center justify-between mb-4">
@@ -54,16 +58,32 @@
   <div id="loginWrap" class="absolute inset-0 flex items-center justify-center p-6 bg-white">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl p-8">
       <h1 class="text-2xl font-semibold mb-4 text-gray-800">Thông tin thiết bị</h1>
+
       <label class="block mb-2 text-sm text-gray-600">Tên máy</label>
-      <input id="deviceName" class="w-full p-3 mb-4 border rounded-lg" placeholder="Nhập tên máy...">
+      <input id="deviceName" class="w-full p-3 mb-3 border rounded-lg" placeholder="Nhập tên máy...">
+
       <label class="block mb-2 text-sm text-gray-600">Tên người dùng</label>
-      <input id="userName" class="w-full p-3 mb-6 border rounded-lg" placeholder="Nhập tên người dùng...">
+      <input id="userName" class="w-full p-3 mb-3 border rounded-lg" placeholder="Nhập tên người dùng...">
+
+      <label class="block mb-2 text-sm text-gray-600">Công suất máy (kW)</label>
+      <input id="powerInput" type="number" class="w-full p-3 mb-3 border rounded-lg" placeholder="Nhập công suất máy...">
+
+      <label class="block mb-2 text-sm text-gray-600">Nhiệt độ máy (°C)</label>
+      <input id="tempInput" type="number" class="w-full p-3 mb-3 border rounded-lg" placeholder="Nhập nhiệt độ máy...">
+
+      <label class="block mb-2 text-sm text-gray-600">Vị trí đo</label>
+      <select id="positionInput" class="w-full p-3 mb-6 border rounded-lg">
+        <option value="">-- Chọn vị trí đo --</option>
+        <option>Đầu động cơ</option>
+        <option>Sau động cơ</option>
+      </select>
+
       <button id="enterBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white py-2 rounded-lg">Vào Dashboard</button>
     </div>
   </div>
 
 <script>
-// === Fake data generator deterministic ===
+// === deterministic fake data ===
 function lfsr32(step) {
   let state = 0xABCDEFFF ^ step;
   for (let i = 0; i < 4; i++) {
@@ -73,17 +93,59 @@ function lfsr32(step) {
   }
   return (state >>> 0) / 0xFFFFFFFF;
 }
+
 function generateFakeData(tMs) {
   const t = tMs / 1000.0;
-  const accel_base = Math.sin(2 * Math.PI * 1.5 * t) * 0.6
-                   + Math.sin(2 * Math.PI * 7.3 * t) * 0.15
-                   + Math.sin(2 * Math.PI * 12.7 * t) * 0.07;
-  const ramp = ((t % 60) / 60 - 0.5) * 0.1;
-  const noise = (lfsr32(Math.floor(tMs / 200)) - 0.5) * 0.02;
-  const accel = accel_base + ramp + noise;
-  const fft = Math.abs(Math.sin(2 * Math.PI * 0.25 * t)) * 0.8
-            + Math.abs(Math.sin(2 * Math.PI * 3.0 * t)) * 0.25;
-  return { accel: Number(accel.toFixed(6)), fft: Number(fft.toFixed(6)) };
+  const accel = 6 + Math.sin(2 * Math.PI * 1.5 * t) * 1.2 + Math.sin(2 * Math.PI * 0.25 * t) * 0.3 + ((lfsr32(Math.floor(tMs / 200)) - 0.5) * 0.05);
+  const fft = Math.abs(Math.sin(2 * Math.PI * 0.25 * t)) * 4 + 1;
+  return { accel: Number(accel.toFixed(3)), fft: Number(fft.toFixed(3)) };
+}
+
+// === trạng thái theo bảng ===
+function getStatusAccel(value, power, position) {
+  const p = parseFloat(power);
+  const pos = position.trim();
+
+  if (pos === "Đầu động cơ") {
+    if (p <= 3) {
+      if (value < 5.6) return "Ổn";
+      if (value < 5.8) return "Không ổn";
+      return "Sắp hỏng";
+    } else if (p <= 15) {
+      if (value < 5.7) return "Ổn";
+      if (value < 6.2) return "Không ổn";
+      return "Sắp hỏng";
+    } else if (p <= 60) {
+      if (value < 6.5) return "Ổn";
+      if (value < 6.9) return "Không ổn";
+      return "Sắp hỏng";
+    } else {
+      if (value < 6.9) return "Ổn";
+      if (value < 7.0) return "Không ổn";
+      return "Sắp hỏng";
+    }
+  }
+
+  if (pos === "Sau động cơ") {
+    if (p <= 3) {
+      if (value < 5.8) return "Ổn";
+      if (value < 6.8) return "Không ổn";
+      return "Sắp hỏng";
+    } else if (p <= 15) {
+      if (value < 6.4) return "Ổn";
+      if (value < 7.1) return "Không ổn";
+      return "Sắp hỏng";
+    } else if (p <= 60) {
+      if (value < 6.7) return "Ổn";
+      if (value < 7.4) return "Không ổn";
+      return "Sắp hỏng";
+    } else {
+      if (value < 7.3) return "Ổn";
+      if (value < 7.7) return "Không ổn";
+      return "Sắp hỏng";
+    }
+  }
+  return "Không xác định";
 }
 
 // === Chart setup ===
@@ -92,17 +154,16 @@ const dataStore = { accel: [], fft: [] };
 const intervals = { accel: null, fft: null };
 const MAX_POINTS = 50;
 
-function createChart(canvasId, label, color) {
+function createChart(canvasId, label, color, yMin=null, yMax=null) {
   const ctx = document.getElementById(canvasId).getContext('2d');
   return new Chart(ctx, {
     type: 'line',
     data: { labels: [], datasets: [{ label, data: [], borderColor: color, tension: 0.25, pointRadius: 0 }] },
-    options: { animation: false, responsive: true, maintainAspectRatio: false,
-      scales: { x: { display: false }, y: { title: { display: true, text: 'Giá trị' } } }
-    }
+    options: { animation: false, responsive: true, maintainAspectRatio: false, scales: { x: { display: false }, y: { min: yMin, max: yMax } } }
   });
 }
-function pushData(chart, val, id) {
+
+function pushData(chart, val, id, power, pos) {
   const t = new Date().toLocaleTimeString();
   if (chart.data.labels.length >= MAX_POINTS) {
     chart.data.labels.shift();
@@ -111,75 +172,98 @@ function pushData(chart, val, id) {
   chart.data.labels.push(t);
   chart.data.datasets[0].data.push(val);
   chart.update('none');
-  dataStore[id].push({ time: new Date().toISOString(), value: val });
+
+  if (id === 'accel') {
+    const status = getStatusAccel(val, power, pos);
+    dataStore[id].push({ time: new Date().toISOString(), value: val, status });
+  } else {
+    dataStore[id].push({ time: new Date().toISOString(), value: val });
+  }
 }
-function startFeed(id) {
+
+function startFeed(id, power, pos) {
   if (intervals[id]) return;
   intervals[id] = setInterval(() => {
     const s = generateFakeData(Date.now());
-    if (id === 'accel') pushData(charts.accel, s.accel, 'accel');
+    if (id === 'accel') pushData(charts.accel, s.accel, 'accel', power, pos);
     if (id === 'fft') pushData(charts.fft, s.fft, 'fft');
-  }, 200);
+  }, 500);
 }
+
 function stopFeed(id) { clearInterval(intervals[id]); intervals[id] = null; }
 function toggleFeed(id, btnId) {
   const btn = document.getElementById(btnId);
   if (intervals[id]) { stopFeed(id); btn.textContent = 'Tiếp tục'; btn.classList.replace('bg-sky-600','bg-gray-400'); }
-  else { startFeed(id); btn.textContent = 'Cố định'; btn.classList.replace('bg-gray-400','bg-sky-600'); }
+  else { 
+    const p = document.getElementById('sidePower').textContent;
+    const pos = document.getElementById('sidePos').textContent;
+    startFeed(id, p, pos);
+    btn.textContent = 'Cố định'; btn.classList.replace('bg-gray-400','bg-sky-600'); 
+  }
 }
 
-// === Export Excel ===
+// === Excel xuất tiếng Việt ===
 function downloadXLSX() {
   const wb = XLSX.utils.book_new();
   const device = document.getElementById("sideDevice").textContent;
   const user = document.getElementById("sideUser").textContent;
+  const power = document.getElementById("sidePower").textContent;
+  const temp = document.getElementById("sideTemp").textContent;
+  const pos = document.getElementById("sidePos").textContent;
 
-  // Sheet ADXL345
-  const wsAccel = XLSX.utils.json_to_sheet(
-    dataStore.accel.map(r => ({
-      device: device,
-      user: user,
-      sensor: "ADXL345",
-      timestamp: r.time,
-      value: r.value
-    }))
-  );
-  XLSX.utils.book_append_sheet(wb, wsAccel, "ADXL345");
+  function addSheet(data, name, sensor) {
+    const sheetData = data.map(r => ({
+      "Tên máy": device,
+      "Người dùng": user,
+      "Công suất (kW)": power,
+      "Nhiệt độ (°C)": temp,
+      "Vị trí đo": pos,
+      "Cảm biến": sensor,
+      "Thời gian": r.time,
+      "Giá trị": r.value,
+      "Trạng thái": r.status || ""
+    }));
+    const ws = XLSX.utils.json_to_sheet(sheetData);
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  }
 
-  // Sheet FFT
-  const wsFFT = XLSX.utils.json_to_sheet(
-    dataStore.fft.map(r => ({
-      device: device,
-      user: user,
-      sensor: "FFT",
-      timestamp: r.time,
-      value: r.value
-    }))
-  );
-  XLSX.utils.book_append_sheet(wb, wsFFT, "FFT");
-
-  XLSX.writeFile(wb, "sensors_data.xlsx");
+  addSheet(dataStore.accel, "ADXL345", "ADXL345");
+  addSheet(dataStore.fft, "FFT", "FFT");
+  XLSX.writeFile(wb, "bao_cao_rung.xlsx");
 }
 
 // === UI logic ===
 document.getElementById('enterBtn').addEventListener('click', () => {
   const d = document.getElementById('deviceName').value.trim();
   const u = document.getElementById('userName').value.trim();
-  if (!d || !u) { alert('Vui lòng nhập đủ thông tin'); return; }
+  const p = document.getElementById('powerInput').value.trim();
+  const t = document.getElementById('tempInput').value.trim();
+  const pos = document.getElementById('positionInput').value.trim();
+  if (!d || !u || !p || !t || !pos) return alert('Vui lòng nhập đầy đủ thông tin');
+
   document.getElementById('sideDevice').textContent = d;
   document.getElementById('sideUser').textContent = u;
+  document.getElementById('sidePower').textContent = p;
+  document.getElementById('sideTemp').textContent = t;
+  document.getElementById('sidePos').textContent = pos;
+
   document.getElementById('loginWrap').classList.add('hidden');
   document.getElementById('dashboard').classList.remove('hidden');
-  charts.accel = createChart('accelChart','Gia tốc','#0ea5e9');
+
+  dataStore.accel = [];
+  dataStore.fft = [];
+
+  charts.accel = createChart('accelChart','Gia tốc','#0ea5e9',4,8);
   charts.fft = createChart('fftChart','FFT','#fb7185');
-  startFeed('accel'); startFeed('fft');
+  startFeed('accel', p, pos);
+  startFeed('fft', p, pos);
 });
+
 document.getElementById('logout').addEventListener('click', () => location.reload());
 document.getElementById('accelToggle').addEventListener('click', () => toggleFeed('accel','accelToggle'));
 document.getElementById('fftToggle').addEventListener('click', () => toggleFeed('fft','fftToggle'));
 document.getElementById('excelBtn').addEventListener('click', downloadXLSX);
 
-// update time
 setInterval(() => { document.getElementById('sideTime').textContent = new Date().toLocaleString(); }, 1000);
 </script>
 </body>
